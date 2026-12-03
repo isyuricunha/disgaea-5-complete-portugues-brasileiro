@@ -15,7 +15,7 @@ FILES = frozenset({
     "tests/test_transactions.py", "skit.py", "tests/test_skit.py",
     "database.py", "tests/test_database.py", "string_pool.py",
     "package.py", "tests/test_package.py", "release.py", "tests/test_release.py",
-    "release-sources.json", "native_package.py", "menu_texture.py", "menu-labels.json",
+    "release-sources.json", "native_package.py", "menu_texture.py", "menu-labels.json", "menu-release.json",
 })
 
 

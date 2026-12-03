@@ -6,13 +6,15 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import zipfile
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from package import (DISTRIBUTION_FILES, INSTALLER, read_directory, read_zip, verify_payload,
-                     verify_release_inventory, zip_distribution)
-from toolkit import read_json
+from menu_texture import rebuild as rebuild_menu
+from native_package import MENU_PATH, MENU_SHA256, stream_hash, write_native_zip
+from package import fingerprint
+from toolkit import RESOURCE_TYPES, build_dialogue_patch, original_at, parse_json, read_json
 from talk import digest
 
 VERSION = re.compile(r"v1\.0\.(0|[1-9][0-9]*)")
@@ -80,19 +82,26 @@ def notes(repository, tag, current, previous, previous_tag, installer_changed=Fa
         changed = [key for key in new.keys() & old.keys() if new[key] != old[key]]
         if added or removed or changed:
             lines.append(f"- {CATEGORIES[name]}: {len(added)} novos, {len(changed)} revisados, {len(removed)} removidos.")
-        elif previous and patch != previous[name]:
+        elif previous and patch["source"] != previous[name]["source"]:
             lines.append(f"- {CATEGORIES[name]}: reconstrução atualizada, com os textos preservados.")
     if installer_changed:
-        lines.append("- Ferramenta de reconstrução atualizada.")
+        lines.append("- Texturas do menu principal atualizadas.")
     if previous_tag:
         lines.extend(("", f"[Comparar versões]({web}/compare/{previous_tag}...{tag})"))
     lines.extend((
         "", "## Instalação", "",
-        "O patch exige os arquivos originais da edição para PC. Faça backup antes de copiar os arquivos reconstruídos.",
+        "Extraia PTBR.zip e copie a pasta Data para a instalação para PC. Faça backup dos arquivos que serão substituídos.",
         f"[Instruções de instalação]({web}/blob/{tag}/README.md#instalação)",
         "", "[Comunidade Vai Brasil](https://discord.gg/uFEwSMwUYb)",
     ))
     return "\n".join(lines) + "\n"
+
+
+def same_content(previous, current):
+    return previous.keys() == current.keys() and all(
+        previous[name].get(field) == current[name].get(field)
+        for name in current for field in ("source", "edits")
+    )
 
 
 def check_asset(asset, data):
@@ -123,7 +132,7 @@ def publish(api, commit, data, patches, get_previous, is_ancestor, is_current, i
         if len(assets) != 1:
             raise ValueError("a release anterior tem inventário de assets inesperado")
         check_asset(assets[0], prior_archive)
-        if previous == patches and not installer_changed:
+        if same_content(previous, patches) and not installer_changed:
             return prior_tag
     version = 0 if prior_tag is None else int(prior_tag.rsplit(".", 1)[1]) + 1
     tag = f"v1.0.{version}"
@@ -168,11 +177,42 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
+CHECKPOINTS = Path("translation-work/checkpoints")
+
+
+def checkpoint_status(inventory, read):
+    approved = {}
+    pending = {}
+    for name, expected in inventory["resources"].items():
+        try:
+            checkpoint = read(name)
+        except FileNotFoundError:
+            pending[name] = expected["entries"]
+            continue
+        if set(checkpoint) != {"source", "entries"} or checkpoint["source"] != expected["source"]:
+            raise ValueError(f"checkpoint incompatível: {name}")
+        entries = checkpoint["entries"]
+        if not isinstance(entries, dict) or len(entries) > expected["entries"]:
+            raise ValueError(f"inventário de traduções inválido: {name}")
+        if len(entries) == expected["entries"]:
+            if fingerprint(entries) != expected["membership"]:
+                raise ValueError(f"conjunto de IDs divergente: {name}")
+            approved[name] = checkpoint
+        else:
+            pending[name] = expected["entries"] - len(entries)
+    return approved, pending
+
+
 def main():
-    api = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
     commit = os.environ["GITHUB_SHA"]
-    info = api.request("GET", "")
-    branch = info["default_branch"]
+    inventory = read_json(Path(__file__).with_name("release-sources.json"))
+    checkpoint_root = CHECKPOINTS / f"pc-{inventory['build']}"
+    approved, pending = checkpoint_status(inventory, lambda name: read_json(checkpoint_root / f"{name}.json"))
+    if pending:
+        print("Entradas pendentes por recurso: " + json.dumps(pending, sort_keys=True))
+        return
+    api = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
+    branch = api.request("GET", "")["default_branch"]
 
     def current():
         ref = git("ls-remote", "--refs", "origin", f"refs/heads/{branch}").split()
@@ -182,25 +222,54 @@ def main():
         return subprocess.run(["git", "merge-base", "--is-ancestor", parent, child]).returncode == 0
 
     def previous(tag):
+        metadata = parse_json(git("show", f"{tag}:translation-work/release-sources.json").decode("utf-8"))
+        old_root = CHECKPOINTS / f"pc-{metadata['build']}"
+        checkpoints, missing = checkpoint_status(metadata, lambda name: parse_json(
+            git("show", f"{tag}:{(old_root / (name + '.json')).as_posix()}").decode("utf-8")
+        ))
+        if missing:
+            raise ValueError(f"checkpoints incompletos na release {tag}")
+        previous_menu_hash = parse_json(git("show", f"{tag}:translation-work/menu-release.json").decode("utf-8"))["sha256"]
         url = f"https://github.com/{api.repository}/releases/download/{tag}/{ASSET}"
-        with urlopen(url, timeout=60) as response:
+        with urlopen(url, timeout=120) as response:
             data = response.read()
-        expected = {name: git("show", f"{tag}:PTBR/{name}") for name in DISTRIBUTION_FILES}
         with tempfile.TemporaryDirectory() as folder:
             archive = Path(folder) / ASSET
             archive.write_bytes(data)
-            if read_zip(archive) != expected:
-                raise ValueError(f"o ZIP publicado diverge da árvore Git em {tag}")
-        return verify_payload(expected), data, digest(expected[INSTALLER])
+            with zipfile.ZipFile(archive) as opened:
+                if set(opened.namelist()) != {MENU_PATH, *(adapter.native_path for adapter in RESOURCE_TYPES.values())}:
+                    raise ValueError(f"inventário inesperado na release {tag}")
+                with opened.open(MENU_PATH) as member:
+                    if stream_hash(member) != previous_menu_hash:
+                        raise ValueError(f"menu divergente na release {tag}")
+        return {name: {"source": value["source"], "edits": value["entries"]}
+                for name, value in checkpoints.items()}, data, previous_menu_hash
+
+    if not current():
+        raise ValueError("o commit de publicação já foi substituído no branch principal")
+    expected_menu = read_json(Path(__file__).with_name("menu-release.json"))["sha256"]
+    if expected_menu != MENU_SHA256:
+        raise ValueError("inventário do menu diverge do reconstrutor")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        subprocess.run(["git", "lfs", "pull", "--include=EN/" + MENU_PATH], check=True)
+    originals = Path("EN")
+    patches = {}
+    for name, checkpoint in approved.items():
+        adapter = RESOURCE_TYPES[name]
+        _, raw = original_at(originals, adapter.native_path)
+        native = adapter(raw)
+        if digest(raw) != checkpoint["source"]:
+            raise ValueError(f"recurso original divergente: {name}")
+        patches[name] = build_dialogue_patch(native, checkpoint["entries"])
 
     with tempfile.TemporaryDirectory() as folder:
-        source = Path("PTBR")
-        archive = Path(folder) / ASSET
-        payload = read_directory(source)
-        patches = verify_release_inventory(payload, read_json(Path(__file__).with_name("release-sources.json")))
-        zip_distribution(source, archive)
+        stage = Path(folder)
+        menu = stage / "ANM_HI_EN.dat"
+        archive = stage / ASSET
+        rebuild_menu(originals / MENU_PATH, menu)
+        write_native_zip(patches, originals, menu, archive)
         print(publish(api, commit, archive.read_bytes(), patches, previous, ancestor, current,
-                      installer_digest=digest(payload[INSTALLER])))
+                      installer_digest=expected_menu))
 
 
 if __name__ == "__main__":

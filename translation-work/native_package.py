@@ -25,6 +25,10 @@ def stream_hash(stream):
 
 def installable_zip(distribution, game_root, menu_file, output, inventory, *, menu_hash=MENU_SHA256):
     patches = verify_release_inventory(read_directory(distribution), inventory)
+    write_native_zip(patches, game_root, menu_file, output, menu_hash=menu_hash)
+
+
+def write_native_zip(patches, game_root, menu_file, output, *, menu_hash=MENU_SHA256):
     root = game_root.resolve(strict=True)
     output = new_output(output, root)
     native_files = {}
@@ -51,15 +55,19 @@ def installable_zip(distribution, game_root, menu_file, output, inventory, *, me
             with menu_file.open("rb") as source, archive.open(menu, "w", force_zip64=True) as entry:
                 shutil.copyfileobj(source, entry, CHUNK_SIZE)
 
-        with zipfile.ZipFile(staged) as archive:
-            names = archive.namelist()
-            if len(names) != len(expected) or set(names) != set(expected):
-                raise ValueError("inventário inesperado no ZIP de instalação")
-            for name, wanted in expected.items():
-                with archive.open(name) as data:
-                    if stream_hash(data) != wanted:
-                        raise ValueError(f"arquivo divergente no ZIP: {name}")
+        verify_native_zip(staged, expected)
         staged.rename(output)
+
+
+def verify_native_zip(path, expected):
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(names) != len(expected) or set(names) != set(expected):
+            raise ValueError("inventário inesperado no ZIP de instalação")
+        for name, wanted in expected.items():
+            with archive.open(name) as data:
+                if stream_hash(data) != wanted:
+                    raise ValueError(f"arquivo divergente no ZIP: {name}")
 
 
 def main():

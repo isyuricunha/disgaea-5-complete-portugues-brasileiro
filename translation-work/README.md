@@ -196,9 +196,7 @@ python translation-work/native_package.py --distribution PTBR --game-root '<past
 ```
 
 O script valida os originais, a cobertura dos patches, o arquivo do menu e
-os hashes dos quatro membros do ZIP. O workflow anterior, que publicava
-patches, fica desativado durante a migração. A publicação do ZIP nativo
-precisa de um fluxo de entrega próprio e de autorização de redistribuição.
+os hashes dos quatro membros do ZIP. O workflow publica esse ZIP a partir dos checkpoints completos na main.
 
 ### Reproduzir a textura do menu
 
@@ -217,5 +215,13 @@ originais: Data/Script/talk.dat, Data/Skit/Skit_0.dat,
 Data/Database/Database_0.dat e Data/Anime/ANM_HI_EN.dat. Os três primeiros
 alimentam update-sources e a construção dos lotes. O quarto gera a textura
 do menu e só entra no empacotamento final. Antes da tradução em volume,
-execute o doctor e consulte o briefing. A publicação do pacote nativo
-continua pendente.
+execute o doctor e consulte o briefing. A execução real do workflow ainda precisa ser verificada.
+
+### Publicação pela main
+
+A publicação lê os três checkpoints em `translation-work/checkpoints/pc-3528766/`.
+Progresso incompleto encerra a execução sem gerar release ou baixar o jogo pelo
+LFS. Quando os IDs aprovados correspondem ao inventário, a execução busca o
+ANM original, reconstrói o menu com os rótulos do repo, gera os quatro arquivos
+nativos e confere o ZIP antes do upload. O GitHub recebe um único ativo
+`PTBR.zip`. Alterações às traduções ou ao menu geram nova versão.

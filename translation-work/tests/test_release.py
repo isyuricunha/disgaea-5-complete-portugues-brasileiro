@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from release import ASSET, GitHub, publish
+from release import ASSET, GitHub, checkpoint_status, publish
+from package import fingerprint
 from talk import digest
 
 ROOT = "https://api.github.com/repos/test/game"
@@ -19,8 +20,8 @@ SECOND = "b" * 40
 
 
 def patches(text):
-    return {"talk": {"edits": {"talk-1": text}}, "skit": {"edits": {"skit-1": "fixture"}},
-            "database": {"edits": {"db-1": "fixture"}}}
+    return {"talk": {"source": "original", "edits": {"talk-1": text}}, "skit": {"source": "original", "edits": {"skit-1": "fixture"}},
+            "database": {"source": "original", "edits": {"db-1": "fixture"}}}
 
 
 class MockGitHub:
@@ -101,6 +102,19 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(self.server.releases[0]["draft"])
         upload_calls = [url for method, url in self.server.calls if method == "POST" and "uploads" in url]
         self.assertEqual(len(upload_calls), 1)
+
+    def test_checkpoint_coverage_gate(self):
+        entries = {"a": "fixture", "b": "fixture"}
+        expected = {"resources": {"talk": {"source": "original", "entries": 2,
+                                            "membership": fingerprint(entries)}}}
+        approved, pending = checkpoint_status(expected, lambda _: {"source": "original", "entries": {"a": "fixture"}})
+        self.assertEqual(approved, {})
+        self.assertEqual(pending, {"talk": 1})
+        approved, pending = checkpoint_status(expected, lambda _: {"source": "original", "entries": entries})
+        self.assertEqual(len(approved), 1)
+        self.assertEqual(pending, {})
+        with self.assertRaisesRegex(ValueError, "IDs divergente"):
+            checkpoint_status(expected, lambda _: {"source": "original", "entries": {"a": "fixture", "c": "fixture"}})
 
 
 if __name__ == "__main__":
