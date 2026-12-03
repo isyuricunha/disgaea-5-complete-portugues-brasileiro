@@ -1,0 +1,6 @@
+__pycache__/
+/EN/
+/translation-work/local/
+.translation.lock
+.translation-journal.sqlite*
+.translation-stage-*

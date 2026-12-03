@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "build": "3528766",
+  "resources": {
+    "talk": {
+      "path": "Data/Script/talk.dat",
+      "source": "548ad8b0492fe08c00727c49282ce164938bf2d8f5987bdeefe7c624db16babc",
+      "entries": 28910,
+      "membership": "360a78666d3b2886cfd0e9381fbf34328ef83a61e338f24a8bc9a6c86321cba8"
+    },
+    "skit": {
+      "path": "Data/Skit/Skit_0.dat",
+      "source": "93b7d3d9b8dd84cdbd222fc5976a14d38512654eed44e90d25e2dae7aff43118",
+      "entries": 3435,
+      "membership": "ae3bd3e99e527a5df0dcff860c0e203df987e546e2a18e4eaa7e9a8a86135dc1"
+    },
+    "database": {
+      "path": "Data/Database/Database_0.dat",
+      "source": "e646eaae6e2b3911e3ec41920c2504b3fc2ca2cdf845202d7a033a40a942c095",
+      "entries": 34656,
+      "membership": "60726a3692b8167791f12601ca4468edde794b15abb23062fd96f13f9993564e"
+    }
+  }
+}
