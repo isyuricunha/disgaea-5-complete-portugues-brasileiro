@@ -7,5 +7,6 @@
 .gitattributes text eol=lf
 .gitignore text eol=lf
 LICENSE text eol=lf
-EN/** -text
+EN/** -text -diff
 PTBR/** -text
+EN/Data/Anime/ANM_HI_EN.dat filter=lfs diff=lfs merge=lfs -text
