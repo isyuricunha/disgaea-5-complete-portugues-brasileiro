@@ -17,20 +17,15 @@ Na página de [versões da tradução](https://github.com/isyuricunha/disgaea-5-
 ## Instalação
 
 1. Feche o jogo e localize sua pasta no Steam em **Gerenciar → Explorar arquivos locais**.
-2. Guarde uma cópia de `Data/Script/talk.dat`, `Data/Skit/Skit_0.dat` e `Data/Database/Database_0.dat`. Use a cópia original correspondente à versão indicada na página de download.
-3. Extraia **reconstruir.pyz** de **PTBR.zip** e mantenha o ZIP baixado. No PowerShell, na pasta do reconstrutor, use o comando abaixo com os caminhos do seu computador. É necessário Python 3.10 ou mais recente.
-
-```powershell
-python reconstruir.pyz --zip 'C:\Downloads\PTBR.zip' --game-root 'D:\Jogos\Disgaea 5 Complete' --output 'C:\Downloads\Disgaea5-PTBR'
-```
-
-4. Copie a pasta **Data** gerada para a pasta do jogo. Inicie o jogo com o idioma de texto em inglês para carregar os campos traduzidos.
+2. Guarde uma cópia dos arquivos que serão substituídos: `Data/Anime/ANM_HI_EN.dat`, `Data/Database/Database_0.dat`, `Data/Script/talk.dat` e `Data/Skit/Skit_0.dat`.
+3. Extraia **PTBR.zip** e copie a pasta **Data** extraída para a pasta do jogo, aceitando substituir os arquivos.
+4. Abra o jogo com o idioma de texto em inglês.
 
 Para atualizar, restaure primeiro os arquivos originais e aplique o pacote da nova versão. Para remover a tradução, restaure a cópia de segurança ou use a função de verificar a integridade dos arquivos no Steam.
 
 ## Compatibilidade e ajuda
 
-O patch verifica os arquivos originais antes de gerar qualquer saída. Se houver divergência, consulte as versões publicadas e tente com uma instalação limpa da edição para PC. Compatibilidade com consoles e mods depende de testes específicos.
+Confira a versão compatível nas notas da release antes de instalar. A substituição de arquivos pode afetar mods que usem os mesmos recursos. A distribuição é voltada à edição para PC.
 
 Para relatar um erro, informe a versão da tradução, onde o texto aparece e, se possível, inclua uma captura em [Issues](https://github.com/isyuricunha/disgaea-5-complete-portugues-brasileiro/issues) ou no [Discord Vai Brasil](https://discord.gg/uFEwSMwUYb). Conheça outros projetos no [portal de traduções](https://traducao.yuricunha.com/).
 

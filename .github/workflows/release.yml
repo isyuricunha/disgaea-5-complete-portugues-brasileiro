@@ -1,9 +1,6 @@
 name: Publicar tradução PT-BR
 
 on:
-  push:
-    branches: [main]
-    paths: ['PTBR/**']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +12,9 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref_name == github.event.repository.default_branch
+    # The previous publisher handles delta packages. Disable it until it
+    # accepts the approved native ZIP distribution and delivery storage.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

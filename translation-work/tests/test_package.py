@@ -4,10 +4,12 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+import zipfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from native_package import MENU_PATH, installable_zip
 from package import (INSTALLER, MANIFEST, MEMBERS, build, fingerprint, read_zip, reconstruct,
                      verify_payload, verify_release_inventory, zip_distribution)
 from test_database import fixture as database_fixture
@@ -84,6 +86,20 @@ class PackageTests(unittest.TestCase):
             for name, native in original.items():
                 self.assertEqual((output / native.native_path).read_bytes(), native.rebuild(edits[name]))
                 self.assertEqual((game / native.native_path).read_bytes(), native.original)
+
+            menu = root / "menu.dat"
+            menu.write_bytes(b"verified synthetic menu")
+            full = root / "native-PTBR.zip"
+            installable_zip(distribution, game, menu, full, inventory, menu_hash=digest(menu.read_bytes()))
+            with zipfile.ZipFile(full) as archive:
+                self.assertEqual(set(archive.namelist()), {MENU_PATH, *(item.native_path for item in original.values())})
+                self.assertEqual(archive.read(MENU_PATH), menu.read_bytes())
+                for name, native in original.items():
+                    self.assertEqual(archive.read(native.native_path), native.rebuild(edits[name]))
+            rejected_zip = root / "bad-menu.zip"
+            with self.assertRaisesRegex(ValueError, "ANM_HI_EN"):
+                installable_zip(distribution, game, menu, rejected_zip, inventory, menu_hash="0" * 64)
+            self.assertFalse(rejected_zip.exists())
 
             (game / original["talk"].native_path).write_bytes(b"unsupported")
             invalid_output = root / "incompatible"

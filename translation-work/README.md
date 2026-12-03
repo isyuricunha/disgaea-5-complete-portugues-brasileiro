@@ -181,3 +181,21 @@ python translation-work/package.py verify --distribution PTBR --release-inventor
 O inventário comprova a cobertura dos recursos mapeados. A qualidade
 linguística e o suporte a uma build nova continuam dependendo de revisão e
 validação dos originais correspondentes.
+
+
+## Pacote com arquivos completos
+
+O ZIP escolhido para os jogadores contém os quatro arquivos nativos sob
+`Data/`. O diretório de patches continua como intermediário local
+para validar as aprovações e reconstruir os recursos. Use um arquivo de
+menu do teste validado, cujo SHA-256 está em native_package.py, e uma
+instalação original da build 3528766.
+
+```powershell
+python translation-work/native_package.py --distribution PTBR --game-root '<pasta do jogo>' --menu '<ANM_HI_EN.dat do teste>' --output PTBR.zip
+```
+
+O script valida os originais, a cobertura dos patches, o arquivo do menu e
+os hashes dos quatro membros do ZIP. O workflow anterior, que publicava
+patches, fica desativado durante a migração. A publicação do ZIP nativo
+precisa de um fluxo de entrega próprio e de autorização de redistribuição.

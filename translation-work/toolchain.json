@@ -1,7 +1,8 @@
 {
   "database.py": "f8b474c7ddc61cea0fb040a514695018c0e57cbe3d2a8e2ebd5d3724302772a7",
-  "doctor.py": "b9f7db25f707151aeb7ba217fd2ff64ca31e9f3fbd1a999ae396dab92e1216f1",
+  "doctor.py": "18da1238da13f179640ebf8285cf595d9c6f3032fe560ea8ec6e98af6545735c",
   "inspect_native.py": "d2d493bcc08298092286770ab1ea13c203019b67ef6c15a52c6623ee52f2969a",
+  "native_package.py": "f0f7883e5882442633c23e1eb998c7ed86719e83fb0507c874dc556498a315e0",
   "package.py": "1758bb83b98aae314753fc0fc032e9d318723015b68ff8353638437bdf520b7b",
   "release-sources.json": "fc1596ad7fe8dc5313eaa39595d6892af003e944231d72ed091bdbf7ab2f4a68",
   "release.py": "5ecfc470ad295c5ee1aff3b4d788f6962bf6452a51344356b0709c1c4d143cf4",
@@ -11,7 +12,7 @@
   "talk.py": "cfff0ea338867dac4595457ca11e4b56f4bb52592eb3332cdccd4b4a286be881",
   "tests/test_database.py": "b440602006b65143f0b04a10e3d8b3046838c38e20cecdee2a4c7937dac88063",
   "tests/test_dialogue.py": "eefc49df0d8aa39ac4447d0f7860b8867691e43198683c639f944ab84c7f73c6",
-  "tests/test_package.py": "79435fb9336cdba1b68a5fdd3c6339a23a9016edf6c8414b8323f20bbb8e8efe",
+  "tests/test_package.py": "27799bff3b6e6fa2844dddc8920cd6e4871f1cf6cd7af6825d7bf1774f613c1c",
   "tests/test_release.py": "330814430dce55b7b1ef73f8e06fa578c994ced9afb897d6b0ec1da321ac7465",
   "tests/test_skit.py": "1df7391eaca28d74d0ac05c9ccfd4d5b9d3e04a2ed8fbcb265930ff439c288d7",
   "tests/test_transactions.py": "02e8091978a27709af0d038741e886dd8669823161e5e2d0ca3cccb61e7b45fd",
