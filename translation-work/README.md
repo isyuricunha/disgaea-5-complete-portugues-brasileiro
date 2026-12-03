@@ -199,3 +199,23 @@ O script valida os originais, a cobertura dos patches, o arquivo do menu e
 os hashes dos quatro membros do ZIP. O workflow anterior, que publicava
 patches, fica desativado durante a migração. A publicação do ZIP nativo
 precisa de um fluxo de entrega próprio e de autorização de redistribuição.
+
+### Reproduzir a textura do menu
+
+Use o ANM_HI_EN.dat original da build 3528766 como entrada. Na máquina
+em que o teste foi instalado, use o backup original fora da pasta do jogo.
+O reconstrutor usa apenas Python padrão e os novos pixels presentes em
+menu-labels.json. O resultado é conferido contra o hash do arquivo
+validado visualmente no jogo.
+
+```powershell
+python translation-work/menu_texture.py --original '<ANM_HI_EN.dat original>' --output 'translation-work/local/ANM_HI_EN.menu.dat'
+```
+
+Para continuar em outra máquina, disponibilize localmente os quatro
+originais: Data/Script/talk.dat, Data/Skit/Skit_0.dat,
+Data/Database/Database_0.dat e Data/Anime/ANM_HI_EN.dat. Os três primeiros
+alimentam update-sources e a construção dos lotes. O quarto gera a textura
+do menu e só entra no empacotamento final. Antes da tradução em volume,
+execute o doctor e consulte o briefing. A publicação do pacote nativo
+continua pendente.
