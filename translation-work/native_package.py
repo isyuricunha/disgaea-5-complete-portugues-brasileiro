@@ -28,7 +28,7 @@ def installable_zip(distribution, game_root, menu_file, output, inventory, *, me
     write_native_zip(patches, game_root, menu_file, output, menu_hash=menu_hash)
 
 
-def write_native_zip(patches, game_root, menu_file, output, *, menu_hash=MENU_SHA256):
+def write_native_zip(patches, game_root, menu_file, output, *, menu_hash=MENU_SHA256, preserved=None):
     root = game_root.resolve(strict=True)
     output = new_output(output, root)
     native_files = {}
@@ -38,7 +38,9 @@ def write_native_zip(patches, game_root, menu_file, output, *, menu_hash=MENU_SH
         if digest(source) != patch["source"]:
             raise ValueError(f"arquivo original incompatível: {adapter.native_path}")
         parsed = adapter(source)
-        if parsed.lines.keys() != patch["edits"].keys():
+        untouched = (preserved or {}).get(name, frozenset())
+        if (patch["edits"].keys() & untouched
+                or parsed.lines.keys() != patch["edits"].keys() | untouched):
             raise ValueError(f"patch incompleto para {adapter.native_path}")
         native_files[adapter.native_path] = apply_patch(parsed, patch)
 

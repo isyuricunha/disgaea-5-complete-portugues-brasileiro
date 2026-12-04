@@ -225,3 +225,9 @@ LFS. Quando os IDs aprovados correspondem ao inventário, a execução busca o
 ANM original, reconstrói o menu com os rótulos do repo, gera os quatro arquivos
 nativos e confere o ZIP antes do upload. O GitHub recebe um único ativo
 `PTBR.zip`. Alterações às traduções ou ao menu geram nova versão.
+
+
+Os IDs 14000 a 14100 de StringListDataBase.dat são páginas de caracteres
+da seleção de nomes. A release mantém os valores originais e confere a
+cobertura dos demais IDs. Para gerar o ZIP com checkpoints completos sem
+publicar, execute `python translation-work/release.py --build-only PTBR.zip`.

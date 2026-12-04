@@ -1,5 +1,6 @@
 """Publish a validated patch distribution from the repository's default branch."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,7 @@ from urllib.request import Request, urlopen
 from menu_texture import rebuild as rebuild_menu
 from native_package import MENU_PATH, MENU_SHA256, stream_hash, write_native_zip
 from package import fingerprint
-from toolkit import RESOURCE_TYPES, build_dialogue_patch, original_at, parse_json, read_json
+from toolkit import RESOURCE_TYPES, original_at, parse_json, read_json
 from talk import digest
 
 VERSION = re.compile(r"v1\.0\.(0|[1-9][0-9]*)")
@@ -178,39 +179,77 @@ def git(*args):
 
 
 CHECKPOINTS = Path("translation-work/checkpoints")
+# Native character selection pages. Their order and padding are data.
+PRESERVED = {"database": frozenset(
+    f"db:StringListDataBase.dat:{number}:text" for number in range(14000, 14101)
+)}
 
 
 def checkpoint_status(inventory, read):
     approved = {}
     pending = {}
     for name, expected in inventory["resources"].items():
+        preserved = PRESERVED.get(name, frozenset())
+        required = expected["entries"] - len(preserved)
         try:
             checkpoint = read(name)
         except FileNotFoundError:
-            pending[name] = expected["entries"]
+            pending[name] = required
             continue
         if set(checkpoint) != {"source", "entries"} or checkpoint["source"] != expected["source"]:
             raise ValueError(f"checkpoint incompatível: {name}")
         entries = checkpoint["entries"]
-        if not isinstance(entries, dict) or len(entries) > expected["entries"]:
+        if not isinstance(entries, dict) or len(entries) > required or entries.keys() & preserved:
             raise ValueError(f"inventário de traduções inválido: {name}")
-        if len(entries) == expected["entries"]:
-            if fingerprint(entries) != expected["membership"]:
+        if len(entries) == required:
+            if fingerprint(entries.keys() | preserved) != expected["membership"]:
                 raise ValueError(f"conjunto de IDs divergente: {name}")
             approved[name] = checkpoint
         else:
-            pending[name] = expected["entries"] - len(entries)
+            pending[name] = required - len(entries)
     return approved, pending
 
 
+def prepare_archive(approved, archive, fetch_lfs=False):
+    expected_menu = read_json(Path(__file__).with_name("menu-release.json"))["sha256"]
+    if expected_menu != MENU_SHA256:
+        raise ValueError("inventário do menu diverge do reconstrutor")
+    if fetch_lfs:
+        subprocess.run(["git", "lfs", "pull", "--include=EN/" + MENU_PATH], check=True)
+    originals = Path("EN")
+    patches = {}
+    for name, checkpoint in approved.items():
+        adapter = RESOURCE_TYPES[name]
+        _, raw = original_at(originals, adapter.native_path)
+        if digest(raw) != checkpoint["source"]:
+            raise ValueError(f"recurso original divergente: {name}")
+        native = adapter(raw)
+        edits = checkpoint["entries"]
+        patches[name] = {"format": 1, "path": adapter.native_path, "source": checkpoint["source"],
+                         "result": digest(native.rebuild(edits)), "edits": edits}
+    with tempfile.TemporaryDirectory() as folder:
+        menu = Path(folder) / "ANM_HI_EN.dat"
+        rebuild_menu(originals / MENU_PATH, menu)
+        write_native_zip(patches, originals, menu, archive, preserved=PRESERVED)
+    return patches, expected_menu
+
+
 def main():
-    commit = os.environ["GITHUB_SHA"]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-only", type=Path, metavar="ZIP")
+    args = parser.parse_args()
     inventory = read_json(Path(__file__).with_name("release-sources.json"))
     checkpoint_root = CHECKPOINTS / f"pc-{inventory['build']}"
     approved, pending = checkpoint_status(inventory, lambda name: read_json(checkpoint_root / f"{name}.json"))
     if pending:
         print("Entradas pendentes por recurso: " + json.dumps(pending, sort_keys=True))
+        if args.build_only:
+            raise SystemExit(1)
         return
+    if args.build_only:
+        prepare_archive(approved, args.build_only)
+        return
+    commit = os.environ["GITHUB_SHA"]
     api = GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
     branch = api.request("GET", "")["default_branch"]
 
@@ -247,29 +286,11 @@ def main():
 
     if not current():
         raise ValueError("o commit de publicação já foi substituído no branch principal")
-    expected_menu = read_json(Path(__file__).with_name("menu-release.json"))["sha256"]
-    if expected_menu != MENU_SHA256:
-        raise ValueError("inventário do menu diverge do reconstrutor")
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        subprocess.run(["git", "lfs", "pull", "--include=EN/" + MENU_PATH], check=True)
-    originals = Path("EN")
-    patches = {}
-    for name, checkpoint in approved.items():
-        adapter = RESOURCE_TYPES[name]
-        _, raw = original_at(originals, adapter.native_path)
-        native = adapter(raw)
-        if digest(raw) != checkpoint["source"]:
-            raise ValueError(f"recurso original divergente: {name}")
-        patches[name] = build_dialogue_patch(native, checkpoint["entries"])
-
     with tempfile.TemporaryDirectory() as folder:
-        stage = Path(folder)
-        menu = stage / "ANM_HI_EN.dat"
-        archive = stage / ASSET
-        rebuild_menu(originals / MENU_PATH, menu)
-        write_native_zip(patches, originals, menu, archive)
+        archive = Path(folder) / ASSET
+        patches, menu_hash = prepare_archive(approved, archive, os.environ.get("GITHUB_ACTIONS") == "true")
         print(publish(api, commit, archive.read_bytes(), patches, previous, ancestor, current,
-                      installer_digest=expected_menu))
+                      installer_digest=menu_hash))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from release import ASSET, GitHub, checkpoint_status, publish
+from release import ASSET, GitHub, PRESERVED, checkpoint_status, publish
 from package import fingerprint
 from talk import digest
 
@@ -115,6 +115,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(pending, {})
         with self.assertRaisesRegex(ValueError, "IDs divergente"):
             checkpoint_status(expected, lambda _: {"source": "original", "entries": {"a": "fixture", "c": "fixture"}})
+
+    def test_character_picker_rows_do_not_count_as_untranslated(self):
+        ids = PRESERVED["database"]
+        entries = {"translated": "fixture"}
+        inventory = {"resources": {"database": {"source": "original", "entries": len(ids) + 1,
+                                                  "membership": fingerprint(ids | entries.keys())}}}
+        ready, pending = checkpoint_status(inventory, lambda _: {"source": "original", "entries": entries})
+        self.assertFalse(pending)
+        self.assertIn("database", ready)
+        with self.assertRaisesRegex(ValueError, "inventário"):
+            checkpoint_status(inventory, lambda _: {"source": "original", "entries": {next(iter(ids)): "changed"}})
 
 
 if __name__ == "__main__":
